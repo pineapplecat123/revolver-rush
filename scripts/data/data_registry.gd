@@ -320,6 +320,8 @@ static func format_muzzle_status_effect(entry: Dictionary) -> String:
 	var stacks: int = maxi(int(entry.get("remaining", entry.get("stacks", 1))), 1)
 	var per: float = float(entry.get("effect_per_stack", 0.0))
 	if kind == "damage_pct":
+		if str(entry.get("stack_mode", "")) == "add":
+			return "每层伤害+%s%%；当前×%s" % [str(int(round(per * 100.0))), _format_muzzle_mult(1.0 + per * float(stacks))]
 		return "每层伤害×%s；当前×%s" % [_format_muzzle_mult(1.0 + per), _format_muzzle_mult(pow(1.0 + per, stacks))]
 	if kind == "damage_mult":
 		var mul: float = 1.0

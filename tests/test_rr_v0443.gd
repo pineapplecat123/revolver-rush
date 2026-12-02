@@ -198,4 +198,4 @@ func test_weizhong_multiplies_with_qishi_and_xuli() -> void:
 	var both: Array[float] = FireResolver.compute_volley_damages([
 		QISHI, QISHI, XULI, EMPTY, EMPTY, WEIZHONG
 	])
-	assert_almost_eq(both[5], 68.34375, 0.0001)
+	assert_almost_eq(both[5], 31.5, 0.0001)

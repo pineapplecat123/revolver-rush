@@ -168,13 +168,29 @@ static func flame_applies(flame: Dictionary, intrinsic: float, last: bool, shot_
 
 static func apply_flames(intrinsic: float, flames: Array, last: bool = false, shot_type: String = "") -> float:
 	var damage := intrinsic
+	var add_layers: Dictionary = {}
+	var add_per: Dictionary = {}
+	for flame in flames:
+		if not flame_applies(flame, intrinsic, last, shot_type):
+			continue
+		if str(flame.get("effect_kind", "")) == "damage_pct" and str(flame.get("stack_mode", "")) == "add":
+			var fid := str(flame.get("id", flame.get("source_ammo_id", "")))
+			add_layers[fid] = int(add_layers.get(fid, 0)) + maxi(0, int(flame.get("remaining", 1)))
+			add_per[fid] = float(flame.get("effect_per_stack", 0.5))
+	var applied_add: Dictionary = {}
 	for flame in flames:
 		if not flame_applies(flame, intrinsic, last, shot_type):
 			continue
 		var layers := maxi(0, int(flame.get("remaining", 1)))
 		match str(flame.get("effect_kind", "")):
 			"damage_pct":
-				damage *= pow(1.0 + float(flame.get("effect_per_stack", 0.5)), layers)
+				if str(flame.get("stack_mode", "")) == "add":
+					var fid := str(flame.get("id", flame.get("source_ammo_id", "")))
+					if not applied_add.has(fid):
+						applied_add[fid] = true
+						damage *= 1.0 + float(add_per.get(fid, 0.5)) * float(int(add_layers.get(fid, 0)))
+				else:
+					damage *= pow(1.0 + float(flame.get("effect_per_stack", 0.5)), layers)
 			"damage_mult":
 				damage *= pow(float(flame.get("effect_per_stack", 1.5)), layers)
 			"end_flat":

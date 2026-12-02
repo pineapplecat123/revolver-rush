@@ -1,9 +1,9 @@
 extends GutTest
-## v0.4.98：同步子弹编辑器更名、短描述和回味弹颜色；加伤弹层叠规则仍保持逐层相乘。
+## v0.4.98：同步子弹编辑器更名、短描述和回味弹颜色。加伤弹层叠在 v0.4.99 改为逐层相加。
 
 
-func test_version_is_0_4_98() -> void:
-	assert_eq(GameVersion.STRING, "0.4.98")
+func test_version_is_at_least_0_4_98() -> void:
+	assert_true(GameVersion.STRING.naturalnocasecmp_to("0.4.98") >= 0)
 
 
 func test_renames_copy_and_color_follow_the_editor() -> void:
@@ -21,19 +21,8 @@ func test_renames_copy_and_color_follow_the_editor() -> void:
 	assert_eq(str(DataRegistry.get_ammo(CombatConstants.QISHI_AMMO_ID).get("game_description")), "给后续子弹加伤害")
 
 
-func test_jia_shang_stacking_is_still_multiplicative() -> void:
-	var special := str(DataRegistry.get_ammo(CombatConstants.QISHI_AMMO_ID).get("special", ""))
-	assert_true("多层逐层相乘" in special, special)
-	assert_false("多层逐层相加" in special)
-	var ms: Dictionary = DataRegistry.muzzle_status_of(CombatConstants.QISHI_AMMO_ID)
-	assert_almost_eq(float(ms.get("effect_per_stack", 0)), 0.5, 0.001)
-	assert_true("多层逐层相乘" in str(ms.get("effect_description", "")), str(ms.get("effect_description", "")))
-	# 运行时仍是 (1+0.5)^层数，不是 1+0.5×层数。第一发白板吃两层：3×1.5×1.5=6.75→7；若改相加则是 3×2.0=6。
-	var dmg: Array[int] = FireResolver.compute_shot_damages(
-		[CombatConstants.QISHI_AMMO_ID, CombatConstants.BAIBAN_AMMO_ID, CombatConstants.BAIBAN_AMMO_ID]
-	)
-	assert_eq(int(dmg[1]), 7)
-	assert_eq(int(dmg[2]), 5)
+func test_jia_shang_copy_still_follows_editor_short_text() -> void:
+	assert_eq(str(DataRegistry.get_ammo(CombatConstants.QISHI_AMMO_ID).get("game_description")), "给后续子弹加伤害")
 
 
 func test_editor_marks_synced_rows_in_game_and_holds_jia_shang_stacking() -> void:

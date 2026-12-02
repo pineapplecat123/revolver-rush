@@ -58,7 +58,7 @@ func test_current_registry_names_are_jia_shang_and_bei_shang() -> void:
 	assert_eq(str(x.get("id", "")), "xuli")
 	assert_eq(DataRegistry.muzzle_buff_display_label(q), "加伤弹")
 	assert_eq(DataRegistry.muzzle_buff_display_label(x), "倍伤弹")
-	assert_eq(DataRegistry.format_muzzle_status_effect(q), "每层伤害×1.5；当前×1.5")
+	assert_eq(DataRegistry.format_muzzle_status_effect(q), "每层伤害+50%；当前×1.5")
 	assert_eq(DataRegistry.format_muzzle_status_effect(x), "下一发×1.5")
 
 

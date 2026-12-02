@@ -93,9 +93,10 @@ class GameRulesCopyTests(unittest.TestCase):
         self.assertEqual(ammo['懂得分享']['special'], chuan)
         self.assertEqual(ammo['懂得分享']['muzzle_status']['effect_description'], chuan)
         self.assertEqual(ammo['爆穿']['special'], bao)
-        # 加伤弹运行时仍按 ×1.5 逐层相乘，与编辑器「相加」文案暂不一致，待确认。
-        self.assertIn('多层逐层相乘', ammo['加伤弹']['special'])
-        self.assertNotIn('多层逐层相加', ammo['加伤弹']['special'])
+        self.assertIn('多层逐层相加', ammo['加伤弹']['special'])
+        self.assertNotIn('多层逐层相乘', ammo['加伤弹']['special'])
+        self.assertEqual(ammo['加伤弹']['muzzle_status'].get('stack_mode'), 'add')
+        self.assertIn('同一加伤弹效果的多层', (ROOT / 'docs/game_rules.md').read_text(encoding='utf-8'))
         self.assertNotIn('仍待文案拍板', (ROOT / 'docs/game_rules.md').read_text(encoding='utf-8'))
         self.assertNotIn('表格原文暂未改', (ROOT / 'docs/game_rules.md').read_text(encoding='utf-8'))
         self.assertNotIn('表格原文仍待拍板', (ROOT / 'docs/game_rules.md').read_text(encoding='utf-8'))
@@ -116,13 +117,9 @@ class GameRulesCopyTests(unittest.TestCase):
         sync = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(sync)
         editor = {b['name']: b for b in json.loads((ROOT / 'companion/bullet-editor/data.json').read_text())['bullets']}
-        pending_stacking = {'加伤弹'}
         for row in json.loads((ROOT / 'data/ammo.json').read_text())['items']:
             changes = sync.apply_editor_row(dict(row), editor[row['name']])
-            if row['name'] in pending_stacking:
-                self.assertIn('special', changes, row['name'])
-            else:
-                self.assertEqual(changes, [], row['name'])
+            self.assertEqual(changes, [], row['name'])
 
     def test_ingest_strips_boilerplate_instead_of_reappending(self):
         sys.path.insert(0, str(ROOT / '.github/scripts'))

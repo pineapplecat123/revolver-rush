@@ -46,8 +46,8 @@ func test_qishi_additive_stacking() -> void:
 	var d: Array[float] = FireResolver.compute_volley_damages([QISHI, QISHI, WHITE, WHITE])
 	assert_almost_eq(d[0], 0.0, 0.0001)
 	assert_almost_eq(d[1], 0.0, 0.0001)
-	assert_almost_eq(d[2], 22.78125, 0.0001)
-	assert_almost_eq(d[3], 15.1875, 0.0001)
+	assert_almost_eq(d[2], 10.5, 0.0001)
+	assert_almost_eq(d[3], 9.0, 0.0001)
 	# 单颗起势：+50%
 	var one: Array[float] = FireResolver.compute_volley_damages([QISHI, WHITE])
 	assert_almost_eq(one[1], 4.5, 0.0001)
@@ -90,18 +90,18 @@ func test_zhongshen_half_of_prior_including_buffs_and_overkill() -> void:
 	# 平庸各打出 3，终审一半 = 3，先不取整
 	var plain := FireResolver.compute_volley_details([WHITE, WHITE, ZHONGSHEN], [], [3, 3])
 	assert_almost_eq(float(plain["damages"][2]), 3.0, 0.0001)
-	# 两发计划 10.125 / 6.75，实际取整为 10 与 7，总和 17，一半 8.5；再吃剩余一层起势 ×1.5 = 12.75
+	# 两发计划 7.5 / 6.0，实际取整为 8 与 6；下面仍用旧的实际值 10 与 7 验证总伤二分。
 	var buffed := FireResolver.compute_volley_details([QISHI, WHITE, WHITE, ZHONGSHEN], [], [0, 10, 7])
-	assert_almost_eq(float(buffed["damages"][1]), 10.125, 0.0001)
-	assert_almost_eq(float(buffed["damages"][2]), 6.75, 0.0001)
+	assert_almost_eq(float(buffed["damages"][1]), 7.5, 0.0001)
+	assert_almost_eq(float(buffed["damages"][2]), 6.0, 0.0001)
 	assert_almost_eq(float(buffed["intrinsic"][3]), 8.5, 0.0001)
 	assert_almost_eq(float(buffed["damages"][3]), 12.75, 0.0001)
 	assert_eq(FireResolver.round_damage(12.75), 13)
-	# 平庸实际 15，一半 7.5，再乘剩余两层起势 1.5² = 16.875
+	# 平庸实际 15，一半 7.5，再乘剩余两层加伤（逐层相加 ×2.0）= 15
 	var on_zhong := FireResolver.compute_volley_details([QISHI, XULI, WHITE, ZHONGSHEN], [], [0, 0, 15])
-	assert_almost_eq(float(on_zhong["damages"][2]), 15.1875, 0.0001)
+	assert_almost_eq(float(on_zhong["damages"][2]), 11.25, 0.0001)
 	assert_almost_eq(float(on_zhong["intrinsic"][3]), 7.5, 0.0001)
-	assert_almost_eq(float(on_zhong["damages"][3]), 16.875, 0.0001)
+	assert_almost_eq(float(on_zhong["damages"][3]), 15.0, 0.0001)
 	# 蓄力接到终审：前面实际 3，一半 1.5，×1.5 = 2.25
 	var xuli_z := FireResolver.compute_volley_details([WHITE, XULI, ZHONGSHEN], [], [3])
 	assert_almost_eq(float(xuli_z["damages"][2]), 2.25, 0.0001)

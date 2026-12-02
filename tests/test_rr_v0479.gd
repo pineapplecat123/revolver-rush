@@ -75,9 +75,9 @@ func test_weijiabei_preserves_zero_damage_last_shots() -> void:
 
 
 func test_weijiabei_multiplies_with_qishi_and_xuli() -> void:
-	# 加伤三层、倍伤一层、尾加倍一层：3×1.5⁵=22.78125
+	# 加伤三层逐层相加 ×2.5、倍伤一层 ×1.5、尾加倍一层 ×1.5：3×2.5×1.5×1.5=16.875
 	var d: Array[float] = FireResolver.compute_volley_damages([QISHI, XULI, WEIJIA, BAIBAN])
-	assert_almost_eq(d[3], 22.78125, 0.0001)
+	assert_almost_eq(d[3], 16.875, 0.0001)
 	# 中间还有一发白板时，蓄力给中间那发，尾加倍给最后一发。
 	var split: Array[float] = FireResolver.compute_volley_damages([XULI, WEIJIA, BAIBAN, BAIBAN])
 	assert_almost_eq(split[2], 4.5, 0.0001)

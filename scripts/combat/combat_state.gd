@@ -8031,13 +8031,20 @@ func sandbox_damage_modifiers() -> Dictionary:
 	var huiwei_flat: int = 0
 	var unique_flat_notes: Array[String] = []
 	var chuandi_flat: int = 0
+	var add_pct_layers: Dictionary = {}
+	var add_pct_per: Dictionary = {}
 	for b in _volley_muzzle_buffs:
 		if typeof(b) != TYPE_DICTIONARY:
 			continue
 		var kind: String = str(b.get("effect_kind", b.get("kind", "")))
 		var stacks: int = maxi(1, int(b.get("remaining", 1)))
 		if kind == "damage_pct":
-			qishi_factor *= pow(1.0 + float(b.get("effect_per_stack", 0.5)), stacks)
+			if str(b.get("stack_mode", "")) == "add":
+				var fid := str(b.get("id", b.get("source_ammo_id", "")))
+				add_pct_layers[fid] = int(add_pct_layers.get(fid, 0)) + stacks
+				add_pct_per[fid] = float(b.get("effect_per_stack", 0.5))
+			else:
+				qishi_factor *= pow(1.0 + float(b.get("effect_per_stack", 0.5)), stacks)
 		elif kind == "damage_mult":
 			var step: float = float(b.get("effect_per_stack", 1.5))
 			if step <= 0.0:
@@ -8054,6 +8061,8 @@ func sandbox_damage_modifiers() -> Dictionary:
 			huiwei_flat += int(b.get("amount", 0)) * stacks
 		elif kind == "transfer_decay":
 			chuandi_flat += int(b.get("amount", 0)) * stacks
+	for fid in add_pct_layers.keys():
+		qishi_factor *= 1.0 + float(add_pct_per.get(fid, 0.5)) * float(int(add_pct_layers[fid]))
 	qishi_pct = int(round((qishi_factor - 1.0) * 100.0))
 	var plan_i: int = _sandbox_next_plan_index()
 	var is_last: bool = has_next and _is_plan_index_last_loaded(plan_i)

@@ -38,9 +38,9 @@ func test_xuli_passes_through_qishi_to_plain() -> void:
 
 
 func test_xuli_chains_through_start_and_empties() -> void:
-	# 两颗蓄力中间夹起势，仍连乘到 ×2.25，再加起势 +50%
+	# 两颗倍伤连乘 ×2.25，加伤一层 +50%，合计 3×2.25×1.5=10.125；此处夹一颗加伤只加一层。
 	var d: Array[float] = FireResolver.compute_volley_damages([XULI, QISHI, XULI, WHITE])
-	assert_almost_eq(d[3], 15.1875, 0.0001)
+	assert_almost_eq(d[3], 13.5, 0.0001)
 	# 空仓仍不消耗；起势也不消耗
 	var with_empty: Array[float] = FireResolver.compute_volley_damages([
 		XULI, EMPTY, QISHI, EMPTY, WHITE
@@ -55,15 +55,15 @@ func test_qishi_bonus_skips_start_applies_to_mid_and_end() -> void:
 	# 起势→蓄力→平庸：蓄力（开始）不吃 +50%，平庸吃两种加成
 	var d: Array[float] = FireResolver.compute_volley_damages([QISHI, XULI, WHITE])
 	assert_almost_eq(d[1], 0.0, 0.0001)
-	assert_almost_eq(d[2], 10.125, 0.0001)
-	# 递增（中间）仍吃起势与蓄力：第 3 格 2+2.25=4.25，×1.5×1.5
+	assert_almost_eq(d[2], 9.0, 0.0001)
+	# 递增（中间）仍吃加伤与倍伤
 	var mid: Array[float] = FireResolver.compute_volley_damages([QISHI, XULI, DIZENG])
-	assert_almost_eq(mid[2], 14.34375, 0.0001)
+	assert_almost_eq(mid[2], 12.75, 0.0001)
 	# 终审（结束）仍吃两种加成；自身一半只按已结算实际伤害，先不取整
 	var end := FireResolver.compute_volley_details([QISHI, XULI, WHITE, ZHONGSHEN], [], [0, 0, 15])
-	assert_almost_eq(float(end["damages"][2]), 15.1875, 0.0001)
+	assert_almost_eq(float(end["damages"][2]), 11.25, 0.0001)
 	assert_almost_eq(float(end["intrinsic"][3]), 7.5, 0.0001)
-	assert_almost_eq(float(end["damages"][3]), 16.875, 0.0001)
-	# 两颗起势仍对非开始弹加叠
+	assert_almost_eq(float(end["damages"][3]), 15.0, 0.0001)
+	# 两颗加伤的层数先相加：共 3 层，3×(1+0.5×3)=7.5
 	var stacked: Array[float] = FireResolver.compute_volley_damages([QISHI, QISHI, WHITE])
-	assert_almost_eq(stacked[2], 10.125, 0.0001)
+	assert_almost_eq(stacked[2], 7.5, 0.0001)

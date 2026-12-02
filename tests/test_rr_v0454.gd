@@ -65,10 +65,10 @@ func test_qishi_additive_50_percent_per_stack() -> void:
 	var one: Array[float] = FireResolver.compute_volley_damages([QISHI, WHITE])
 	assert_almost_eq(one[1], 4.5, 0.0001)
 	var two: Array[float] = FireResolver.compute_volley_damages([QISHI, QISHI, WHITE])
-	assert_almost_eq(two[2], 10.125, 0.0001, "两层加法是 ×2.0，不是 ×1.5×1.5")
-	# 蓄力仍是 ×1.5，且与起势相乘
+	assert_almost_eq(two[2], 7.5, 0.0001, "两颗加伤共 3 层，逐层相加是 ×2.5，不是 ×1.5³")
+	# 倍伤仍是 ×1.5，且与加伤相乘：一颗加伤授予两层（×2.0）再乘倍伤 ×1.5 → 9.0。
 	var both: Array[float] = FireResolver.compute_volley_damages([QISHI, XULI, WHITE])
-	assert_almost_eq(both[2], 10.125, 0.0001)
+	assert_almost_eq(both[2], 9.0, 0.0001)
 	var chain: Array[float] = FireResolver.compute_volley_damages([XULI, XULI, WHITE])
 	assert_almost_eq(chain[2], 3.0 * 2.25, 0.0001, "蓄力连乘未改")
 
@@ -95,7 +95,7 @@ func test_xianwei_plus_three_per_end_bullet() -> void:
 	assert_almost_eq(two[1], 9.0, 0.0001)
 	# 开始弹不吃起势加成
 	var with_q: Array[float] = FireResolver.compute_volley_damages([QISHI, XIANWEI, ZHONGSHEN])
-	assert_almost_eq(with_q[1], 13.5, 0.0001)
+	assert_almost_eq(with_q[1], 12.0, 0.0001)
 
 
 func test_chongfu_copies_previous_start_effect() -> void:
@@ -107,7 +107,7 @@ func test_chongfu_copies_previous_start_effect() -> void:
 	var q: Array[float] = FireResolver.compute_volley_damages([QISHI, CHONGFU, WHITE])
 	assert_almost_eq(q[0], 0.0, 0.0001)
 	assert_almost_eq(q[1], 0.0, 0.0001)
-	assert_almost_eq(q[2], 10.125, 0.0001)
+	assert_almost_eq(q[2], 7.5, 0.0001)
 	# 复制蓄力
 	var x: Array[float] = FireResolver.compute_volley_damages([XULI, CHONGFU, WHITE])
 	assert_almost_eq(x[2], 3.0 * 2.25, 0.0001)

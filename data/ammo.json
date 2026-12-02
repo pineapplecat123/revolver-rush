@@ -8,7 +8,7 @@
       "school": "清算",
       "base_damage": 0,
       "base_damage_mode": "fixed",
-      "special": "开火后产生【枪口火焰】，每层伤害×1.5，多层逐层相乘。【火焰层数】本轮剩余实弹数。",
+      "special": "开火后产生【枪口火焰】，每层火焰使得伤害多50％，多层逐层相加。【火焰层数】本轮剩余实弹数。",
       "tags": [
         "开始",
         "清算"
@@ -24,7 +24,8 @@
         "duration_type": "rest_of_volley",
         "effect_kind": "damage_pct",
         "effect_per_stack": 0.5,
-        "effect_description": "开火后产生【枪口火焰】，每层伤害×1.5，多层逐层相乘。【火焰层数】本轮剩余实弹数。"
+        "effect_description": "开火后产生【枪口火焰】，每层火焰使得伤害多50％，多层逐层相加。【火焰层数】本轮剩余实弹数。",
+        "stack_mode": "add"
       },
       "game_description": "给后续子弹加伤害"
     },
@@ -582,14 +583,15 @@
       "id": 66,
       "name": "吃拍",
       "rarity": "",
-      "school": "",
+      "school": "节奏",
       "base_damage": 3,
       "base_damage_mode": "formula",
       "special": "按本轮开火开始时的装填快照，每相邻一个空槽，自身伤害+100％；首尾槽相邻。",
       "game_description": "请孤立我...",
       "blurb": "请孤立我...",
       "tags": [
-        "中间"
+        "中间",
+        "节奏"
       ],
       "enabled_in_combat": true,
       "in_reward_pool": true,

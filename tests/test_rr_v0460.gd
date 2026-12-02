@@ -66,11 +66,11 @@ func test_mofang_keeps_own_base_and_copies_adjacent_skill() -> void:
 	assert_eq(FireResolver.copied_adjacent_effect_id([QISHI, MOFANG, MOFANG], 2), QISHI)
 	# 获得加伤枪口，但自己仍是中间弹且基础伤害 3，再吃上一颗加伤：3×1.5=4.5
 	var d: Array[float] = FireResolver.compute_volley_damages([QISHI, MOFANG, BAIBAN])
-	assert_almost_eq(d[1], 6.75, 0.0001)
-	assert_almost_eq(d[2], 6.75, 0.0001)
+	assert_almost_eq(d[1], 6.0, 0.0001)
+	assert_almost_eq(d[2], 6.0, 0.0001)
 	# 前一格空仓：不跳到加伤
 	var gap: Array[float] = FireResolver.compute_volley_damages([QISHI, EMPTY, MOFANG, BAIBAN])
-	assert_almost_eq(gap[2], 6.75, 0.0001)  # 模仿本身仍吃加伤（自己是中间），但不挂第二层
+	assert_almost_eq(gap[2], 6.0, 0.0001)  # 模仿本身仍吃加伤（自己是中间），但不挂第二层
 	assert_almost_eq(gap[3], 4.5, 0.0001)
 	# 不复制倍伤的 0 伤害
 	var x: Array[float] = FireResolver.compute_volley_damages([XULI, MOFANG])
@@ -88,9 +88,9 @@ func test_mofang_does_not_wrap_and_chain_through_mimics() -> void:
 	assert_almost_eq(wrap[1], 3.0, 0.0001)
 	# 连续模仿拿到同一技能
 	var chain: Array[float] = FireResolver.compute_volley_damages([QISHI, MOFANG, MOFANG, BAIBAN])
-	assert_almost_eq(chain[1], 10.125, 0.0001)
-	assert_almost_eq(chain[2], 15.1875, 0.0001)
-	assert_almost_eq(chain[3], 15.1875, 0.0001)
+	assert_almost_eq(chain[1], 7.5, 0.0001)
+	assert_almost_eq(chain[2], 9.0, 0.0001)
+	assert_almost_eq(chain[3], 9.0, 0.0001)
 
 
 func _ready_cs(seed: int) -> CombatState:
