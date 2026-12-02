@@ -38,6 +38,5 @@ func test_editor_marks_synced_rows_in_game_and_holds_jia_shang_stacking() -> voi
 	assert_eq(str(by_id["b20261116-175020-j9oh"].get("name")), "技能镜像")
 	assert_eq(str(by_id["b20261116-175416-pjui"].get("name")), "超级增强弹")
 	assert_eq(str(by_id["b20261118-190327-0ad8"].get("name")), "懂得分享")
-	# 加伤弹层叠规则尚未拍板，编辑器行先保持未入库。
-	assert_false(bool(by_id["b20261113-133057-zror"].get("in_game")))
+	assert_true(bool(by_id["b20261113-133057-zror"].get("in_game")))
 	assert_true("多层逐层相加" in str(by_id["b20261113-133057-zror"].get("effect")))

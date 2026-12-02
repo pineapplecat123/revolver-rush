@@ -66,3 +66,14 @@ func test_jia_shang_status_text_is_additive() -> void:
 	var ms: Dictionary = DataRegistry.muzzle_status_of(CombatConstants.QISHI_AMMO_ID).duplicate(true)
 	ms["remaining"] = 2
 	assert_eq(DataRegistry.format_muzzle_status_effect(ms), "每层伤害+50%；当前×2")
+
+
+func test_editor_marks_jia_shang_and_chi_pai_in_game() -> void:
+	var raw := FileAccess.get_file_as_string("res://companion/bullet-editor/data.json")
+	var data: Dictionary = JSON.parse_string(raw)
+	var by_id := {}
+	for b in data.get("bullets", []):
+		by_id[str(b.get("id"))] = b
+	assert_true(bool(by_id["b20261113-133057-zror"].get("in_game")))
+	assert_true(bool(by_id["b20261125-102405-11rn"].get("in_game")))
+	assert_false(bool(by_id["b20261127-202509-wyf9"].get("in_game")))
