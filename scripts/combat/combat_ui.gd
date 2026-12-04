@@ -297,6 +297,11 @@ var _ammo_detail_panel: PanelContainer = null
 var _ammo_detail_body: RichTextLabel = null
 var _shop: ShopState = ShopState.new()
 var _shop_open: bool = false
+var _player_paused: bool = false
+var _pause_panel: PanelContainer = null
+var _pause_resume_btn: Button = null
+var _pause_blocker: Control = null
+var _pause_input_hook: Node = null
 var _shop_temps: Array = []
 var _shop_disc_temps: Array = []  ## v0.4.29 店里弃牌堆的临时寿命（与 _shop.discard 同序）
 var _campaign_backdrop: CampaignBackdrop = null
@@ -357,6 +362,7 @@ var _btn_shop_leave: Button = null
 @onready var hand_header_label: Label = %HandHeaderLabel
 @onready var hand_slots: Control = %HandSlots
 @onready var btn_dev: Button = %BtnDev
+@onready var btn_pause: Button = %BtnPause
 @onready var btn_menu: Button = %BtnMenu
 @onready var btn_export_log: Button = %BtnExportLog
 @onready var result_label: Label = %ResultLabel
@@ -394,6 +400,8 @@ func _ready() -> void:
 	btn_dev.pressed.connect(_toggle_dev)
 	btn_next_wave.pressed.connect(_on_next_wave)
 	btn_menu.pressed.connect(_on_menu_pressed)
+	if btn_pause != null:
+		btn_pause.pressed.connect(_on_pause_pressed)
 	if btn_export_log != null:
 		btn_export_log.pressed.connect(_on_export_log_pressed)
 	btn_reward_skip.pressed.connect(_on_reward_skip)
@@ -424,6 +432,7 @@ func _ready() -> void:
 	reward_panel.visible = false
 	dimmer.visible = false
 	_ensure_modal_canvas()
+	_ensure_pause_overlay()
 	for panel in [dimmer, reward_panel, dev_panel, _shop_panel, _sin_panel]:
 		if panel != null:
 			panel.reparent(_modal_root, false)
@@ -543,7 +552,7 @@ func _clear_bag_area_chrome() -> void:
 
 
 func _style_corner_buttons() -> void:
-	for btn in [btn_menu, btn_export_log, btn_dev]:
+	for btn in [btn_menu, btn_export_log, btn_dev, btn_pause]:
 		if btn != null:
 			UiStyle.apply_text_button(btn)
 
@@ -796,6 +805,7 @@ func _fit_modals_portrait() -> void:
 		_fit_modal(dev_panel, 690.0, 1000.0)
 	_fit_modal(_shop_panel, 690.0, 1000.0)
 	_fit_modal(_sin_panel, 640.0, 440.0)
+	_fit_modal(_pause_panel, 420.0, 280.0)
 
 
 func _ensure_muzzle_hud() -> void:
@@ -1084,7 +1094,7 @@ func _ensure_long_press_timer() -> void:
 func _on_dimmer_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		# 奖励 / 商店必须主动操作，点遮罩不关闭
-		if _reward_open or _shop_open or _sin_pick_open:
+		if _reward_open or _shop_open or _sin_pick_open or _player_paused:
 			return
 		if _detail_open and not _detail_from_hover:
 			_hide_ammo_detail()
@@ -1984,7 +1994,7 @@ func _set_disk_mod(target_mod: float) -> void:
 
 func _run_volley_autofire(immediate_first: bool = false) -> void:
 	## v0.4.29：每一拍 = 等间隔 →（有弹）闪 → 出膛 → 转一格；（空仓）同样停留 → 转一格，什么也不发生。
-	## 空仓绝不快跳。打完最后一颗已装弹即结束（后面的空仓不再空转）。
+	## 空仓绝不快跳。打完最后一颗已装弹即结束（后面的空仓不再空转）；有空伤层的空仓除外，按普通一发结算。
 	_volley_stepping = true
 	var skip_wait: bool = immediate_first
 	while state != null and state.is_volley_pending():
@@ -1995,7 +2005,7 @@ func _run_volley_autofire(immediate_first: bool = false) -> void:
 		if state == null or not state.is_volley_pending():
 			break
 		_snap_fire_disk()
-		if state.volley_port_empty():
+		if state.volley_port_empty() and not state.has_armed_empty_shot():
 			await _present_blank_beat()
 			continue
 		# Actual-total rules wait for the preceding projectile's real impact, not a predicted hit.
@@ -3791,6 +3801,11 @@ func _show_session_log_hint(bundle: Dictionary) -> void:
 
 
 func _on_menu_pressed() -> void:
+	_clear_player_pause_ui()
+	if is_inside_tree() and get_tree().paused:
+		get_tree().paused = false
+	if is_combat_frozen() and not _reward_open and not _shop_open:
+		_set_combat_frozen(false)
 	CombatState.boot_sandbox = false
 	CombatState.boot_campaign = false
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
@@ -3842,7 +3857,7 @@ func _update_dimmer() -> void:
 	# v0.4.44：沙盒控制台从上方弹出，不盖遮罩，袋区始终看得见
 	var dev_dim: bool = _dev_open and not (state != null and state.sandbox_mode)
 	var alley_dim: bool = state != null and state.alley_hold and not _reward_open
-	dimmer.visible = dev_dim or _reward_open or _shop_open or _sin_pick_open or alley_dim
+	dimmer.visible = dev_dim or _reward_open or _shop_open or _sin_pick_open or alley_dim or _player_paused
 
 
 func _pwait(sec: float) -> void:
@@ -3872,12 +3887,169 @@ func _set_combat_frozen(frozen: bool) -> void:
 		_modal_canvas.process_mode = Node.PROCESS_MODE_ALWAYS
 	if _modal_root != null and is_instance_valid(_modal_root):
 		_modal_root.process_mode = Node.PROCESS_MODE_ALWAYS
+	if _pause_panel != null and is_instance_valid(_pause_panel):
+		_pause_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	if _pause_blocker != null and is_instance_valid(_pause_blocker):
+		_pause_blocker.process_mode = Node.PROCESS_MODE_ALWAYS
+	if _pause_input_hook != null and is_instance_valid(_pause_input_hook):
+		_pause_input_hook.process_mode = Node.PROCESS_MODE_ALWAYS
+	if btn_pause != null:
+		btn_pause.process_mode = Node.PROCESS_MODE_ALWAYS if frozen else Node.PROCESS_MODE_INHERIT
+	if btn_menu != null:
+		btn_menu.process_mode = Node.PROCESS_MODE_ALWAYS if frozen else Node.PROCESS_MODE_INHERIT
 	process_mode = Node.PROCESS_MODE_DISABLED if frozen else Node.PROCESS_MODE_INHERIT
+
+
+func can_player_pause() -> bool:
+	if state == null:
+		return false
+	if _reward_open or _shop_open or _sin_pick_open:
+		return false
+	if state.phase == CombatState.Phase.WON or state.phase == CombatState.Phase.LOST:
+		return false
+	return true
+
+
+func is_player_paused() -> bool:
+	return _player_paused
+
+
+func player_pause_resume_button() -> Button:
+	return _pause_resume_btn
+
+
+func _on_pause_pressed() -> void:
+	set_player_paused(not _player_paused)
+
+
+func set_player_paused(on: bool) -> void:
+	if on:
+		if not can_player_pause():
+			return
+		_player_paused = true
+		_set_combat_frozen(true)
+		_ensure_pause_overlay()
+		if _pause_blocker != null:
+			_pause_blocker.visible = true
+			_pause_blocker.move_to_front()
+		if _pause_panel != null:
+			_pause_panel.visible = true
+			_pause_panel.move_to_front()
+		if btn_pause != null:
+			btn_pause.text = "继续"
+		_hide_ammo_detail()
+		_hide_muzzle_tip()
+		_update_dimmer()
+		return
+	if not _player_paused:
+		return
+	_clear_player_pause_ui()
+	if not _reward_open and not _shop_open:
+		_set_combat_frozen(false)
+	_update_dimmer()
+
+
+func _clear_player_pause_ui() -> void:
+	_player_paused = false
+	if _pause_blocker != null:
+		_pause_blocker.visible = false
+	if _pause_panel != null:
+		_pause_panel.visible = false
+	if btn_pause != null:
+		btn_pause.text = "暂停"
+
+
+func _on_player_pause_unhandled(event: InputEvent) -> void:
+	if event == null or not event.is_pressed() or event.is_echo():
+		return
+	var is_back := event.is_action_pressed("ui_cancel")
+	if event is InputEventKey and (event as InputEventKey).keycode == KEY_ESCAPE:
+		is_back = true
+	if not is_back:
+		return
+	if _reward_open or _shop_open or _sin_pick_open:
+		return
+	if _player_paused:
+		set_player_paused(false)
+		if is_inside_tree() and get_viewport() != null:
+			get_viewport().set_input_as_handled()
+		return
+	if can_player_pause():
+		set_player_paused(true)
+		if is_inside_tree() and get_viewport() != null:
+			get_viewport().set_input_as_handled()
+
+
+func _ensure_pause_overlay() -> void:
+	_ensure_modal_canvas()
+	if _pause_input_hook == null or not is_instance_valid(_pause_input_hook):
+		var hook := PlayerPauseHook.new()
+		hook.name = "PlayerPauseHook"
+		hook.ui = self
+		hook.process_mode = Node.PROCESS_MODE_ALWAYS
+		_modal_canvas.add_child(hook)
+		_pause_input_hook = hook
+	if _pause_blocker == null or not is_instance_valid(_pause_blocker):
+		var blocker := ColorRect.new()
+		blocker.name = "PlayerPauseBlocker"
+		blocker.visible = false
+		blocker.color = UiStyle.DIMMER
+		blocker.mouse_filter = Control.MOUSE_FILTER_STOP
+		blocker.z_index = Z_MODAL_PANEL + 19
+		blocker.process_mode = Node.PROCESS_MODE_ALWAYS
+		blocker.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_modal_root.add_child(blocker)
+		_pause_blocker = blocker
+	if _pause_panel != null and is_instance_valid(_pause_panel):
+		return
+	var panel := PanelContainer.new()
+	panel.name = "PlayerPausePanel"
+	panel.visible = false
+	panel.z_index = Z_MODAL_PANEL + 20
+	panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.add_theme_stylebox_override("panel", UiStyle.panel_box(UiStyle.PANEL_MODAL, 1.0, 8, 14))
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_bottom", 20)
+	panel.add_child(margin)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 16)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	margin.add_child(col)
+	var title := Label.new()
+	title.name = "PauseTitle"
+	title.text = "暂停"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 28)
+	UiStyle.apply_label(title, COL_REWARD_TITLE, true)
+	col.add_child(title)
+	var hint := Label.new()
+	hint.text = "游戏已暂停"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiStyle.apply_label(hint, COL_REWARD_HINT, true)
+	col.add_child(hint)
+	var resume := Button.new()
+	resume.name = "PauseResume"
+	resume.text = "继续"
+	resume.custom_minimum_size = Vector2(200, 48)
+	resume.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	UiStyle.apply_text_button(resume)
+	_apply_light_button_font(resume)
+	resume.pressed.connect(_on_pause_pressed)
+	col.add_child(resume)
+	_modal_root.add_child(panel)
+	_pause_panel = panel
+	_pause_resume_btn = resume
+	_fit_modal(_pause_panel, 420.0, 280.0)
 
 
 func _set_reward_open(open: bool) -> void:
 	if open:
 		_cancel_reward_show_delay()
+		_clear_player_pause_ui()
 	_reward_open = open
 	# 先清掉巷事件面板再冻结：_process 冻结后 _sync_alley_prop 不会再跑，
 	# 残留的垃圾桶翻找面板会挡住三选一，点不中还会把「继续」锁住。
@@ -3927,6 +4099,7 @@ func _apply_campaign_presentation() -> void:
 	var want_walk: bool = (
 		not _shop_open
 		and not _reward_open
+		and not _player_paused
 		and not state.reward_pending
 		and not state.campaign_offer_pending
 		and not state.alley_hold
@@ -4828,6 +5001,7 @@ func _open_rush_shop() -> void:
 	var cap := 0 if state.sandbox_mode else CombatConstants.OWNED_AMMO_CAP
 	var held := maxi(0, state.owned_live_ammo_count() - state.bag.size())
 	_shop.begin(state.gold, state.bag.duplicate(), state.shop_spawn_count, seed_v, state.discard.duplicate(), held, cap)
+	_clear_player_pause_ui()
 	_shop_open = true
 	state.shop_hold = true
 	_shop_panel.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -9204,3 +9378,12 @@ func _on_sandbox_walk_preview() -> void:
 		return
 	_skel_player.set_walking(not _skel_player.is_walking())
 	_refresh_sandbox_walk_preview_button()
+
+
+class PlayerPauseHook extends Node:
+	## 战斗根节点冻结时仍接收 Esc / 返回键。
+	var ui: Control = null
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if ui != null and is_instance_valid(ui) and ui.has_method("_on_player_pause_unhandled"):
+			ui._on_player_pause_unhandled(event)

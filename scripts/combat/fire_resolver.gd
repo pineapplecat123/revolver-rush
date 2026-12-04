@@ -50,6 +50,8 @@ const ID_DETONATE := 64
 const ID_SPLIT := 65
 const ID_EMPTY_NEIGHBOR := 66
 const ID_BLACK_SIGHT := 67
+const ID_KONGSHANG := CombatConstants.KONGSHANG_AMMO_ID
+const KONGSHANG_EMPTY_FLAT := CombatConstants.KONGSHANG_EMPTY_FLAT
 
 const XULI_MULT := 1.5
 const WEIJIABEI_MULT := 1.5
@@ -161,28 +163,38 @@ static func compute_volley_damages(order: Array[int], flat_at: Array = [], actua
 	return compute_volley_details(order, flat_at, actual_at)["damages"]
 
 
-static func flame_applies(flame: Dictionary, intrinsic: float, last: bool, shot_type: String = "") -> bool:
+static func flame_applies(flame: Dictionary, intrinsic: float, last: bool, shot_type: String = "", empty_shot: bool = false) -> bool:
+	# 空伤只作用在被击发的空槽上；实弹既不加也不消耗。其余火焰从不作用在空槽上。
+	if str(flame.get("effect_kind", "")) == "empty_flat":
+		return empty_shot
+	if empty_shot:
+		return false
 	# Eligibility is decided BEFORE flat boosts. Utility shots cannot bootstrap damage.
 	return round_damage(intrinsic) > 0 and (str(flame.get("duration_type", "")) != "until_last" or last) and (str(flame.get("effect_kind", "")) != "end_flat" or shot_type == "结束")
 
 
-static func apply_flames(intrinsic: float, flames: Array, last: bool = false, shot_type: String = "") -> float:
+static func apply_flames(intrinsic: float, flames: Array, last: bool = false, shot_type: String = "", empty_shot: bool = false) -> float:
 	var damage := intrinsic
 	var add_layers: Dictionary = {}
 	var add_per: Dictionary = {}
 	for flame in flames:
-		if not flame_applies(flame, intrinsic, last, shot_type):
+		if not flame_applies(flame, intrinsic, last, shot_type, empty_shot):
 			continue
 		if str(flame.get("effect_kind", "")) == "damage_pct" and str(flame.get("stack_mode", "")) == "add":
 			var fid := str(flame.get("id", flame.get("source_ammo_id", "")))
 			add_layers[fid] = int(add_layers.get(fid, 0)) + maxi(0, int(flame.get("remaining", 1)))
 			add_per[fid] = float(flame.get("effect_per_stack", 0.5))
 	var applied_add: Dictionary = {}
+	var applied_empty := false
 	for flame in flames:
-		if not flame_applies(flame, intrinsic, last, shot_type):
+		if not flame_applies(flame, intrinsic, last, shot_type, empty_shot):
 			continue
 		var layers := maxi(0, int(flame.get("remaining", 1)))
 		match str(flame.get("effect_kind", "")):
+			"empty_flat":
+				if not applied_empty:
+					applied_empty = true
+					damage += float(flame.get("amount", KONGSHANG_EMPTY_FLAT))
 			"damage_pct":
 				if str(flame.get("stack_mode", "")) == "add":
 					var fid := str(flame.get("id", flame.get("source_ammo_id", "")))
@@ -200,7 +212,7 @@ static func apply_flames(intrinsic: float, flames: Array, last: bool = false, sh
 	return damage
 
 
-static func consume_flame_layers(flames: Array, intrinsic: float, last: bool = false, shot_type: String = "") -> Array:
+static func consume_flame_layers(flames: Array, intrinsic: float, last: bool = false, shot_type: String = "", empty_shot: bool = false) -> Array:
 	# t640: each effect TYPE loses one layer, not one per grant or one globally.
 	# Repeated grants remain separate, ordered groups; consume oldest group of
 	# each source effect first, preserving all surviving creation order.
@@ -209,7 +221,7 @@ static func consume_flame_layers(flames: Array, intrinsic: float, last: bool = f
 	for src in flames:
 		var f: Dictionary = src.duplicate(true)
 		var effect: String = str(f.get("id", f.get("source_ammo_id", "")))
-		if not consumed.has(effect) and flame_applies(f, intrinsic, last, shot_type):
+		if not consumed.has(effect) and flame_applies(f, intrinsic, last, shot_type, empty_shot):
 			f["remaining"] = maxi(0, int(f.get("remaining", 1)) - 1)
 			consumed[effect] = true
 		if int(f.get("remaining", 0)) > 0:
@@ -249,6 +261,14 @@ static func make_flame(source_id: int, index: int, layers: int, amount: float = 
 	entry["total"] = layers
 	entry["amount"] = amount
 	return entry
+
+
+static func kongshang_layer_count(flames: Array) -> int:
+	var n := 0
+	for f in flames:
+		if str(f.get("effect_kind", "")) == "empty_flat":
+			n += maxi(0, int(f.get("remaining", 0)))
+	return n
 
 
 static func flame_layer_count(flames: Array) -> int:
@@ -303,9 +323,12 @@ static func compute_volley_details(order: Array[int], flat_at: Array = [], actua
 				flames.append(make_flame(ID_WEIJIABEI, index, 1))
 		before.append(flames.duplicate(true))
 		if ammo_id == Magazine.EMPTY:
-			out.append(0.0)
+			var empty_dmg := apply_flames(0.0, flames, last, "", true)
+			var pre_empty := flame_layer_count(flames)
+			flames = consume_flame_layers(flames, 0.0, last, "", true)
+			out.append(empty_dmg)
 			intrinsic_values.append(0.0)
-			consumed_at.append(0)
+			consumed_at.append(pre_empty - flame_layer_count(flames))
 			after.append(flames.duplicate(true))
 			continue
 		var shot_type := type_tag(ammo_id)
@@ -371,6 +394,10 @@ static func compute_volley_details(order: Array[int], flat_at: Array = [], actua
 					layers = 1
 		elif effect_id == ID_EMPTY_BEAT:
 			layers = order.size() if black_sight else order.count(Magazine.EMPTY)
+		elif effect_id == ID_KONGSHANG:
+			# 按本轮装填快照的真实空槽数授予；黑视的“视为空”不计入，因为只有真实空槽会被击发。
+			layers = order.count(Magazine.EMPTY)
+			amount = float(KONGSHANG_EMPTY_FLAT)
 		elif effect_id == ID_WEIJIABEI:
 			if not last:
 				tail_pending.append(make_flame(ID_WEIJIABEI, index, 1))

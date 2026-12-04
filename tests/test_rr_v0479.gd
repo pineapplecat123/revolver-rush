@@ -34,7 +34,7 @@ func test_weijiabei_in_registry_and_reward_pool() -> void:
 	assert_eq(str(def.get("bullet_color", "")).to_upper(), "#BFFF00")
 	assert_eq(str(def.get("muzzle_color", "")).to_upper(), "#BFFF00")
 	assert_true(str(def.get("game_description")).begins_with("给最后一发子弹蓄力..."))
-	assert_eq(DataRegistry.all_ammo().size(), 28)
+	assert_eq(DataRegistry.all_ammo().size(), 29)
 	var status: Dictionary = DataRegistry.muzzle_status_of(WEIJIA)
 	assert_eq(str(status.get("id")), "weijiabei")
 	assert_eq(str(status.get("duration_type")), "until_last")

@@ -17,7 +17,7 @@ func test_changelog_has_0_4_15_entry() -> void:
 
 func test_shop_pool_rarity_table_snapshot() -> void:
 	## 28 颗现役弹药与退休平庸弹迁移保持兼容；未填稀有度保持空白。
-	assert_eq(DataRegistry.all_ammo().size(), 28)
+	assert_eq(DataRegistry.all_ammo().size(), 29)
 	assert_true(DataRegistry.is_ammo_reward_eligible(CombatConstants.XIANWEI_AMMO_ID))
 	assert_true(DataRegistry.is_ammo_reward_eligible(CombatConstants.CHONGFU_KAISHI_AMMO_ID))
 	assert_true(DataRegistry.is_ammo_reward_eligible(CombatConstants.BAIBAN_AMMO_ID))

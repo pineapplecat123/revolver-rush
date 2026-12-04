@@ -3178,7 +3178,7 @@ func can_manual_load() -> bool:
 
 
 func _has_ammo_ready_to_act() -> bool:
-	return magazine != null and not magazine.is_empty()
+	return magazine != null and (not magazine.is_empty() or has_armed_empty_shot())
 
 
 func _can_act_with_partial_load() -> bool:
@@ -3870,11 +3870,18 @@ func _ensure_volley_plan() -> void:
 		_volley_seq_snapshot = [] as Array[int]
 		_volley_plan = [] as Array[float]
 	else:
-		_volley_seq_snapshot = magazine.volley_sequence()
-		# Keep the entire physical ring for empty-count and circular-neighbor formulas.
-		# Trailing empties are never extra shots; fire execution still stops at the last loaded bullet.
-		while _volley_seq_snapshot.size() < magazine.size():
-			_volley_seq_snapshot.append(Magazine.EMPTY)
+		if magazine.is_empty() and FireResolver.kongshang_layer_count(_volley_seed_flames) > 0:
+			# 最后一发实弹打完后匣内只剩空槽：仍按击发点起走一圈，让空伤层打完剩余空槽。
+			_volley_seq_snapshot = [] as Array[int]
+			var fire0: int = magazine.chamber_at_fire_port()
+			for k in magazine.size():
+				_volley_seq_snapshot.append(int(magazine.slots[(fire0 + k) % magazine.size()]))
+		else:
+			_volley_seq_snapshot = magazine.volley_sequence()
+			# Keep the entire physical ring for empty-count and circular-neighbor formulas.
+			# Trailing empties are never extra shots unless 空伤层还在；普通开火仍停在最后一发实弹。
+			while _volley_seq_snapshot.size() < magazine.size():
+				_volley_seq_snapshot.append(Magazine.EMPTY)
 		_volley_details = FireResolver.compute_volley_details(_volley_seq_snapshot, [], [], _volley_seed_flames, _volley_flame_generation)
 		_volley_plan = _volley_details["damages"]
 	_volley_plan_index = 0
@@ -4080,6 +4087,8 @@ func begin_fire() -> bool:
 		var h: int = magazine.chamber_at_fire_port()
 		if magazine.slots[h] == FireResolver.ID_STONE:
 			_pebble_fuse_count = ui_fuse
+	if has_armed_empty_shot():
+		return _begin_armed_empty_fire()
 	var full_order: Array[int] = magazine.fire_order()
 	if full_order.is_empty():
 		return false
@@ -4092,9 +4101,112 @@ func begin_fire() -> bool:
 	return true
 
 
+
+func has_armed_empty_shot() -> bool:
+	## 击发位是空仓，且当前枪口还有空伤层，这一空槽应作为一发+3结算。
+	if magazine == null:
+		return false
+	if magazine.slots[magazine.chamber_at_fire_port()] != Magazine.EMPTY:
+		return false
+	return FireResolver.kongshang_layer_count(_volley_muzzle_buffs) > 0
+
+
+func _begin_armed_empty_fire() -> bool:
+	_ensure_volley_plan()
+	var dmg: int = CombatConstants.KONGSHANG_EMPTY_FLAT
+	if _volley_plan_ready and _volley_plan_index < _volley_plan.size():
+		dmg = FireResolver.round_damage(float(_volley_plan[_volley_plan_index]))
+	if dmg <= 0:
+		dmg = CombatConstants.KONGSHANG_EMPTY_FLAT
+	_fire_queue = [Magazine.EMPTY] as Array[int]
+	_fire_damages = [dmg] as Array[int]
+	_fire_index = 0
+	_set_phase(Phase.FIRING)
+	_log("射击空槽（空伤 +%d）。" % dmg)
+	_emit()
+	return true
+
+
+func _fire_armed_empty_shot() -> bool:
+	if magazine == null:
+		_finish_fire()
+		return false
+	var hammer: int = magazine.chamber_at_fire_port()
+	if magazine.slots[hammer] != Magazine.EMPTY:
+		_finish_fire()
+		return false
+	last_blank_skip_steps = 0
+	last_shot_was_blank = false
+	_advance_volley_plan(1)
+	last_fired_slot = hammer
+	var ammo_id: int = Magazine.EMPTY
+	var base_dmg: int = CombatConstants.KONGSHANG_EMPTY_FLAT
+	if _fire_index < _fire_damages.size():
+		base_dmg = int(_fire_damages[_fire_index])
+	# 空槽无需消耗弹药，只把转轮推过这一格。
+	_advance_cylinder_one_step()
+	last_shot_muzzle_outline_ids = _muzzle_outline_ammo_ids_for_shot()
+	var pierce := false
+	var gas := _muzzle_gas
+	var fire := _muzzle_fire
+	var water := _muzzle_water
+	var thunder := _muzzle_thunder
+	last_shot_planned_damage = base_dmg
+	_apply_volley_muzzle_status(ammo_id)
+	base_dmg = _scale_outgoing_damage(base_dmg)
+	last_shot_ammo_id = ammo_id
+	last_shot_hit_cell = -1
+	last_shot_dealt = 0
+	last_shot_hit_cells.clear()
+	last_shot_hit_amounts.clear()
+	last_shot_was_pierce = pierce
+	last_shot_was_envy_copy = false
+	_fire_index += 1
+	if pace_after_fire and player_confuse_remaining <= 0.0:
+		var plan: Array = _build_shot_plan(base_dmg, pierce, ammo_id)
+		for h in plan:
+			last_shot_hit_cells.append(int(h.get("cell", -1)))
+			last_shot_hit_amounts.append(0)
+		if not plan.is_empty():
+			last_shot_hit_cell = int(plan[0].get("cell", -1))
+			last_shot_dealt = 0
+		var more_paced: bool = _fire_index < _fire_queue.size()
+		_paced_shot = {
+			"ammo_id": ammo_id,
+			"volley_index": _volley_plan_index - 1,
+			"base_dmg": base_dmg,
+			"pierce": pierce,
+			"gas": gas,
+			"fire": fire,
+			"water": water,
+			"thunder": thunder,
+			"echo": false,
+			"hits": plan,
+			"thunder_done": false,
+			"resolved_total": 0,
+			"gold": false,
+			"await_finish": not more_paced,
+		}
+		_emit()
+		return more_paced
+	var dealt_total := _apply_shot_with_optional_echo(ammo_id, base_dmg, pierce, gas, fire, water, thunder)
+	_fire_total_damage += dealt_total
+	_remove_dead()
+	_emit()
+	if _field_cleared():
+		_abort_fire_cleared()
+		return false
+	if _fire_index >= _fire_queue.size():
+		_finish_fire()
+		return false
+	return true
+
+
 func peek_blank_skip_steps() -> int:
 	## 不改状态：从当前锤位起，前进到最近有弹格需要的空仓步数（半满匣开火动画用）。
 	if magazine == null or magazine.is_empty():
+		return 0
+	if has_armed_empty_shot():
 		return 0
 	var skipped := 0
 	var idx: int = magazine.start_index
@@ -4120,7 +4232,9 @@ func fire_next_shot() -> bool:
 	if _fire_index >= _fire_queue.size():
 		_finish_fire()
 		return false
-	# 空仓：沿转轮前进方向快跳到最近有弹格，不逐空结算
+	if int(_fire_queue[_fire_index]) == Magazine.EMPTY or has_armed_empty_shot():
+		return _fire_armed_empty_shot()
+	# 空仓：沿转轮前进方向快跳到最近有弹格，不逐空结算（无空伤层时）。
 	var skipped := 0
 	var guard := 0
 	while magazine != null and not magazine.is_empty() and guard < CombatConstants.MAGAZINE_SIZE:
@@ -5001,9 +5115,11 @@ static func volley_wait_before_next_sec() -> float:
 func _volley_should_continue() -> bool:
 	if phase == Phase.WON or phase == Phase.LOST:
 		return false
-	if magazine == null or magazine.is_empty():
+	if magazine == null:
 		return false
-	return true
+	if not magazine.is_empty():
+		return true
+	return has_armed_empty_shot()
 
 
 
@@ -5465,8 +5581,9 @@ func fire_tap(resolve_sync: bool = true) -> Array:
 	# v0.4.36：懒惰三罪直接禁枪，不再在每次开火后续短锁
 	if not can_fire():
 		return shots
-	if not resolve_sync and volley_port_empty():
+	if not resolve_sync and volley_port_empty() and not has_armed_empty_shot():
 		# v0.4.29：一键连射从空仓开始 = 第一拍空响，不快跳到下一颗；由 UI 逐拍 take_volley_blank_beat。
+		# 有空伤层的空槽走普通击发，不进空响。
 		commit_load_session_if_active()
 		_reset_volley_plan()
 		_ensure_volley_plan()
@@ -5536,14 +5653,18 @@ func _fire_volley_rest(shots: Array) -> void:
 
 
 func volley_port_empty() -> bool:
-	## 击发位是空仓（且转轮里还有弹）。
-	if magazine == null or magazine.is_empty():
+	## 击发位是空仓（匣内还有实弹，或还有可触发的空伤空槽）。
+	if magazine == null:
 		return false
-	return magazine.slots[magazine.chamber_at_fire_port()] == Magazine.EMPTY
+	if magazine.slots[magazine.chamber_at_fire_port()] != Magazine.EMPTY:
+		return false
+	return (not magazine.is_empty()) or has_armed_empty_shot()
 
 
 func take_volley_blank_beat() -> bool:
 	## v0.4.29：连射里击发位是空仓 = 正常的一拍：不出弹、不结算，只把转轮转一格（UI 按整拍间隔播）。
+	if has_armed_empty_shot():
+		return false
 	if (not _volley_pending and not _volley_session) or not volley_port_empty():
 		return false
 	_ensure_volley_plan()
@@ -5629,8 +5750,8 @@ func _fire_tap_one(shots: Array, extra: bool = false) -> void:
 			shots.append(rec)
 			hooks.emit_hook(&"on_shot", {"cs": self, "ammo_id": int(rec["ammo_id"]), "virtual": false, "dealt": _sum_hit_amounts(rec)})
 			_append_echo_twin_shot(shots, rec)
-		elif last_shot_ammo_id >= 0:
-			# 非 paced 路径（测试常关 pace）：补一条记录
+		elif last_shot_ammo_id >= 0 or last_shot_planned_damage > 0:
+			# 非 paced 路径（测试常关 pace）：补一条记录。空伤打出的空槽 ammo_id 为 EMPTY=-1。
 			var rec2 := {
 				"extra": extra,
 				"ammo_id": last_shot_ammo_id,

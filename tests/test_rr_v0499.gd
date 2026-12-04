@@ -10,8 +10,9 @@ func before_each() -> void:
 	CombatState.boot_sandbox = false
 
 
-func test_version_is_0_4_99() -> void:
-	assert_eq(GameVersion.STRING, "0.4.99")
+func test_version_is_at_least_0_4_99() -> void:
+	assert_true(GameVersion.STRING.naturalnocasecmp_to("0.4.99") >= 0)
+	assert_true("0.4.99" in FileAccess.get_file_as_string("res://data/changelog.json"))
 
 
 func test_jia_shang_stacking_is_additive() -> void:
@@ -76,4 +77,5 @@ func test_editor_marks_jia_shang_and_chi_pai_in_game() -> void:
 		by_id[str(b.get("id"))] = b
 	assert_true(bool(by_id["b20261113-133057-zror"].get("in_game")))
 	assert_true(bool(by_id["b20261125-102405-11rn"].get("in_game")))
-	assert_false(bool(by_id["b20261127-202509-wyf9"].get("in_game")))
+	# v0.4.100：空伤已入役（见 test_rr_v04100）。
+	assert_true(bool(by_id["b20261127-202509-wyf9"].get("in_game")))

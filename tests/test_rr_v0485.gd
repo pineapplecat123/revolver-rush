@@ -37,7 +37,7 @@ func _settle(cs: CombatState, shots: Array) -> void:
 			cs.finalize_pending_impact(int(shot["impact_id"]))
 
 func test_eight_rows_preserve_original_values_and_blank_explosion() -> void:
-	assert_eq(DataRegistry.all_ammo().size(), 28)
+	assert_eq(DataRegistry.all_ammo().size(), 29)
 	for id in range(60, 68):
 		assert_true(DataRegistry.is_ammo_reward_eligible(id))
 		assert_eq(str(DataRegistry.get_ammo(id)["rarity"]), "")

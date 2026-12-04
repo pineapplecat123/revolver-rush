@@ -48,7 +48,7 @@ func test_shop_constants_has_no_rarity_tables() -> void:
 
 
 func test_all_current_ammo_rarity_stays_blank() -> void:
-	assert_eq(DataRegistry.all_ammo().size(), 28)
+	assert_eq(DataRegistry.all_ammo().size(), 29)
 	for item in DataRegistry.all_ammo():
 		var aid: int = int(item.get("id", 0))
 		assert_eq(DataRegistry.get_ammo_rarity(aid), "", "未填写稀有度保持空白: ammo %d" % aid)

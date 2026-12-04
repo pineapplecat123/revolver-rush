@@ -342,6 +342,8 @@ static func format_muzzle_status_effect(entry: Dictionary) -> String:
 		if amt == 0:
 			amt = int(round(per * float(stacks)))
 		return "伤害+%d" % amt
+	if kind == "empty_flat":
+		return "空槽+%d；剩余%d层" % [int(entry.get("amount", CombatConstants.KONGSHANG_EMPTY_FLAT)), stacks]
 	if kind == "speed_pct":
 		var pct: int = int(round(per * 100.0 * float(stacks)))
 		return "开火节奏+%d%%" % pct

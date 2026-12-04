@@ -616,6 +616,33 @@
       "in_reward_pool": true,
       "bullet_color": "#25CA3E",
       "muzzle_color": "#25CA3E"
+    },
+    {
+      "id": 68,
+      "name": "空伤",
+      "rarity": "",
+      "school": "节奏",
+      "base_damage": 0,
+      "base_damage_mode": "fixed",
+      "special": "生成等于本轮装填空槽数量的【枪口火焰】。只有空槽被击发时可以触发：每打出一个空槽，固定+3伤害并消耗1层。实弹既不加这+3，也不消耗这些空伤层。",
+      "game_description": "空槽被击发时+3",
+      "blurb": "空槽被击发时+3",
+      "tags": [
+        "开始",
+        "节奏"
+      ],
+      "enabled_in_combat": true,
+      "in_reward_pool": true,
+      "bullet_color": "#36E0B6",
+      "muzzle_color": "#36E0B6",
+      "muzzle_status": {
+        "id": "kongshang",
+        "label": "空伤",
+        "duration_type": "rest_of_volley",
+        "effect_kind": "empty_flat",
+        "amount": 3,
+        "effect_description": "生成等于本轮装填空槽数量的【枪口火焰】。只有空槽被击发时可以触发：每打出一个空槽，固定+3伤害并消耗1层。实弹既不加这+3，也不消耗这些空伤层。"
+      }
     }
   ]
 }

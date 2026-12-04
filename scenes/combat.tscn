@@ -75,6 +75,13 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 15
 text = "开发工具"
 
+[node name="BtnPause" type="Button" parent="Margin/RootVBox/TopPanel/TopSection/TopButtons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "暂停"
+
 [node name="TopButtonsSpacer" type="Control" parent="Margin/RootVBox/TopPanel/TopSection/TopButtons"]
 layout_mode = 2
 size_flags_horizontal = 3

@@ -38,7 +38,7 @@ func _fire_all(cs: CombatState, n: int) -> void:
 
 
 func test_version_is_at_least_0_4_42() -> void:
-	assert_true(GameVersion.STRING >= "0.4.42")
+	assert_true(GameVersion.STRING.naturalnocasecmp_to("0.4.42") >= 0)
 	assert_true("0.4.42" in FileAccess.get_file_as_string("res://data/changelog.json"))
 
 

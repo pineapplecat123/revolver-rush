@@ -14,7 +14,7 @@ func before_each() -> void:
 
 
 func test_version_is_at_least_0_4_37() -> void:
-	assert_true(GameVersion.STRING >= "0.4.37")
+	assert_true(GameVersion.STRING.naturalnocasecmp_to("0.4.37") >= 0)
 	assert_true("0.4.37" in FileAccess.get_file_as_string("res://data/changelog.json"))
 
 
